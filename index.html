@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>One-file Website — Import Demo</title>
+  <style>
+    /* ----- Basic styling ----- */
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --accent:#06b6d4;
+      --muted:#9aa6b2;
+      --glass: rgba(255,255,255,0.04);
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#071022 0%,#0b1724 100%);color:#e6eef5}
+    .wrap{
+      max-width:900px;margin:48px auto;padding:28px;border-radius:12px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));box-shadow:0 10px 30px rgba(2,6,23,0.6);
+      backdrop-filter: blur(6px);
+    }
+    header{display:flex;align-items:center;gap:16px}
+    h1{margin:0;font-size:20px;letter-spacing:0.2px}
+    p.lead{color:var(--muted);margin:6px 0 20px}
+    .controls{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+    input[type="text"]{background:var(--glass);border:none;padding:10px 12px;border-radius:8px;color:inherit;min-width:220px}
+    button{
+      background:linear-gradient(90deg,var(--accent),#7c3aed);border:none;padding:10px 14px;border-radius:10px;color:#022;cursor:pointer;font-weight:600;
+      box-shadow:0 6px 18px rgba(8,12,20,0.45);
+    }
+    button.ghost{background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,0.04);box-shadow:none}
+    .grid{display:grid;grid-template-columns:1fr 320px;gap:18px}
+    .card{background:var(--card);padding:16px;border-radius:10px;min-height:170px}
+    .output{white-space:pre-wrap;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", monospace;background:rgba(0,0,0,0.12);padding:12px;border-radius:8px;color:#dff7ff}
+    footer{margin-top:18px;color:var(--muted);font-size:13px}
+    @media (max-width:900px){.grid{grid-template-columns:1fr;}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" style="filter:drop-shadow(0 4px 10px rgba(8,12,20,0.6))">
+        <rect x="1" y="1" width="22" height="22" rx="6" fill="#0b1220" stroke="#06b6d4" stroke-width="1.2"/>
+        <path d="M7 12h10M7 8h10M7 16h6" stroke="#06b6d4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div>
+        <h1>Single-file Site — import demo</h1>
+        <p class="lead">Save this file as <code>index.html</code>. Click <b>Import & Run</b> to dynamically import in-file code as a module.</p>
+      </div>
+    </header>
+
+    <div class="controls" style="margin-top:14px;">
+      <input id="titleInput" type="text" placeholder="Type a title to show in the imported component" value="Hello, one-file import!">
+      <button id="importBtn">Import & Run</button>
+      <button id="runInline" class="ghost">Run Inline (no import)</button>
+      <button id="downloadBtn" class="ghost">Download Module (.js)</button>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3 style="margin-top:0">Main app area</h3>
+        <p class="lead" style="margin-bottom:10px">This area receives output from the dynamically imported module.</p>
+        <div id="appRoot" class="output">Output will appear here after import.</div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Imported Module Source (editable)</h3>
+        <p class="lead" style="margin-bottom:8px">You can edit the module's code below and then click <b>Import & Run</b>.</p>
+        <textarea id="moduleSource" style="width:100%;height:220px;background:transparent;border:1px dashed rgba(255,255,255,0.03);color:#dff7ff;padding:10px;border-radius:6px;font-family:ui-monospace,monospace">
+/**
+ * This is a demo module.
+ * Exports: init(rootElement, options)
+ */
+export function init(root, options = {}) {
+  const title = options.title || "Imported Module";
+  const now = new Date().toLocaleString();
+  const html = [
+    `Title: ${title}`,
+    `Time: ${now}`,
+    `Message: This content came from a dynamically imported module (using a Blob).`,
+    `Random: ${Math.random().toFixed(4)}`
+  ].join("\\n\\n");
+  // return a value and also update DOM
+  root.textContent = html;
+  return { ok: true, timestamp: now };
+}
+        </textarea>
+      </div>
+    </div>
+
+    <footer>
+      Tip: To keep this a single file but still modular, we create a JS Blob from the module source and then call dynamic <code>import()</code> on it.
+    </footer>
+  </div>
+
+  <script>
+    // ---- Helper: create a module blob URL from string ----
+    function createModuleURL(source) {
+      const blob = new Blob([source], { type: 'text/javascript' });
+      return URL.createObjectURL(blob);
+    }
+
+    // ---- DOM refs ----
+    const importBtn = document.getElementById('importBtn');
+    const runInline = document.getElementById('runInline');
+    const moduleSourceEl = document.getElementById('moduleSource');
+    const appRoot = document.getElementById('appRoot');
+    const titleInput = document.getElementById('titleInput');
+    const downloadBtn = document.getElementById('downloadBtn');
+
+    // ---- Main: import & run the module ----
+    importBtn.addEventListener('click', async () => {
+      const source = moduleSourceEl.value;
+      const url = createModuleURL(source);
+      appRoot.textContent = 'Importing module...';
+
+      try {
+        // dynamic import of the blob URL
+        const mod = await import(url);
+        // call exported init, if present
+        if (mod && typeof mod.init === 'function') {
+          const result = mod.init(appRoot, { title: titleInput.value });
+          console.log('module returned:', result);
+        } else {
+          appRoot.textContent = 'Module loaded but no export named "init" found.';
+        }
+      } catch (err) {
+        console.error(err);
+        appRoot.textContent = 'Import error: ' + err.message;
+      } finally {
+        // free the blob URL after a bit (optional)
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+    });
+
+    // ---- Run Inline (no import): direct eval of module code inside a sandbox function ----
+    runInline.addEventListener('click', () => {
+      const source = moduleSourceEl.value;
+      // naive sandbox: create a function wrapper and execute safely-ish
+      try {
+        // Extract the init function by creating a new Function that returns the init function.
+        // This expects the source defines 'export function init...' so we transform it.
+        const transformed = source
+          .replace(/\bexport\s+function\s+init\s*\(/, 'function init(')
+          .replace(/export\s*{\s*init\s*}/, ''); // some cleanup if needed
+
+        const wrapper = `
+          (function(){
+            ${transformed}
+            if (typeof init === 'function') { return {init}; }
+            return {};
+          })()
+        `;
+        const module = (0, eval)(wrapper); // eval intentionally used to run transformation
+        if (module && typeof module.init === 'function') {
+          module.init(appRoot, { title: titleInput.value });
+        } else {
+          appRoot.textContent = 'No init() found when running inline.';
+        }
+      } catch (err) {
+        console.error(err);
+        appRoot.textContent = 'Inline run error: ' + err.message;
+      }
+    });
+
+    // ---- Download module as .js file ----
+    downloadBtn.addEventListener('click', () => {
+      const blob = new Blob([moduleSourceEl.value], {type: 'text/javascript'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'module-demo.js';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+
+    // ---- Auto-run once on load (optional) ----
+    window.addEventListener('load', () => {
+      // do nothing automatically to avoid surprise; user can click Import & Run
+    });
+  </script>
+</body>
+</html>
